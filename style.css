@@ -33,3 +33,13 @@
  #walkStick span{width:40px;height:40px;border:2px solid white;border-radius:50%;background:#456351db;pointer-events:none;box-shadow:0 2px 5px #0004}
  .walking .tool-wrap{pointer-events:none}.walking .toolbar{pointer-events:auto}
 }
+
+#walkScreen{display:none}
+@media(pointer:coarse){
+ .walking #walkScreen{display:block;position:absolute;z-index:2;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-height:44px;padding:8px 13px;background:#fafbf3ed;color:#233c32;border:1px solid #cbd4c6;border-radius:7px;font-size:14px}
+}
+body.walk-expanded{overflow:hidden;overscroll-behavior:none}
+.walk-expanded .bar,.walk-expanded aside,.stage.expanded .tool-wrap,.stage.expanded .view-tabs,.stage.expanded #walkCaption{display:none}
+.stage.expanded{position:fixed;inset:0;z-index:20;width:100%;height:100%;height:100dvh;min-height:0;max-height:none}
+.stage.expanded #walkStick{bottom:max(22px,env(safe-area-inset-bottom))}
+.stage.expanded #walkScreen{display:block}

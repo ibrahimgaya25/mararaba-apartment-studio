@@ -141,8 +141,29 @@ function start(garden,probes){
      placed.push({x,y,w});t.el.style.left=x+'px';t.el.style.top=y+'px';t.el.classList.toggle('active',t.r.id===state.room)
    }
  }
+ const touchScreen=matchMedia('(pointer:coarse)');
+ function expandWalk(expanded,native=false){
+   stage.classList.toggle('expanded',expanded);
+   document.body.classList.toggle('walk-expanded',expanded);
+   const button=$('walkScreen');
+   button.textContent=expanded?'Exit full screen':'Full screen';
+   button.setAttribute('aria-pressed',String(expanded));
+   if(expanded&&native&&document.fullscreenEnabled&&!document.fullscreenElement){
+     stage.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+   }else if(!expanded&&document.fullscreenElement===stage){
+     document.exitFullscreen().catch(()=>{});
+   }
+   releaseStick();
+ }
+ $('walkScreen').onclick=()=>expandWalk(!stage.classList.contains('expanded'),true);
+ document.addEventListener('fullscreenchange',()=>{
+   if(!document.fullscreenElement&&stage.classList.contains('expanded'))expandWalk(false);
+ });
  function refresh(){
    const walking=state.mode==='walk';
+   if(walking!==stage.classList.contains('walking')){
+     expandWalk(walking&&touchScreen.matches,walking&&navigator.userActivation?.isActive);
+   }
    stage.classList.toggle('walking',walking);
    scene.background=walking?garden:studioBackground;ground.visible=!walking;grid.visible=!walking;
    scene.backgroundIntensity=walking?1.18:1;
