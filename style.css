@@ -24,3 +24,12 @@
 .tour-zoom{position:absolute;bottom:10px;right:10px;display:flex;gap:3px}.tour-zoom button{background:#fffffff0;color:#233c32;width:34px;height:34px;font-size:20px;border-radius:5px}
 .tour-doorways,.tour-routes{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tour-doorways{margin-top:9px;font-size:13px}.tour-doorways strong{margin-right:4px}.tour-routes button{background:#edf1e9;color:#294b3e;border:1px solid #c9d1c4;border-radius:5px;padding:6px 9px}
 @media(max-width:700px){.tour-stage{height:clamp(200px,43dvh,440px)}.tour-routes button{font-size:12px}.angle-picker button{padding:6px 10px}}
+
+#walkStick{display:none}
+@media(pointer:coarse){
+ .walking #walkPad{display:none}
+ .walking #walkStick:not([hidden]){position:absolute;display:grid;place-items:center;left:max(16px,env(safe-area-inset-left));bottom:83px;width:104px;height:104px;border:2px solid #ffffffe0;border-radius:50%;background:radial-gradient(circle,#25382a21,#25382a69);box-shadow:0 1px 6px #0004;touch-action:none;user-select:none;-webkit-user-select:none}
+ #walkStick::before{content:'▲';position:absolute;top:2px;color:white;font-size:12px}
+ #walkStick span{width:40px;height:40px;border:2px solid white;border-radius:50%;background:#456351db;pointer-events:none;box-shadow:0 2px 5px #0004}
+ .walking .tool-wrap{pointer-events:none}.walking .toolbar{pointer-events:auto}
+}

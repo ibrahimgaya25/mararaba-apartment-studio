@@ -43,6 +43,7 @@ function start(garden,probes){
  const orbit=new OrbitControls(ortho,canvas);orbit.enableDamping=false;orbit.minZoom=.45;orbit.maxZoom=6;orbit.maxPolarAngle=Math.PI*.491;orbit.minPolarAngle=.001;
  orbit.mouseButtons={LEFT:T.MOUSE.ROTATE,MIDDLE:T.MOUSE.DOLLY,RIGHT:T.MOUSE.PAN};
  const state={room:'living',view:'interior',mode:'orbit',roof:false,wall:1.05,furn:true,labels:false,realLight:false,finishes:Object.fromEntries(rooms.map(r=>[r.id,r.floor]))};
+ const stick={pointer:null,x:0,y:0};
  const eye=()=>state.mode==='walk'?walkCam:ortho;
  const room=()=>rooms.find(r=>r.id===state.room);
  let dirty=true, yaw=0,pitch=0,drag=null,selected=false,saveTimer=0;
@@ -154,10 +155,10 @@ function start(garden,probes){
    model.buckets.ceiling.visible=state.roof;model.buckets.furniture.visible=state.furn;
    cutWalls(state.wall);if(outline)outline.visible=selected&&!walking&&!state.roof;
    $('roof').checked=state.roof;$('wall').value=state.wall;$('wallValue').value=state.wall.toFixed(2)+' m';$('furn').checked=state.furn;$('labels').checked=state.labels;
-   $('walk').classList.toggle('on',walking);$('orbit').classList.toggle('on',!walking);$('walkPad').hidden=!walking;
+   $('walk').classList.toggle('on',walking);$('orbit').classList.toggle('on',!walking);$('walkPad').hidden=!walking;$('walkStick').hidden=!walking;if(!walking)releaseStick();
    all('[data-view]').forEach(b=>{const on=b.dataset.view===state.view&&!walking;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
    $('walk').setAttribute('aria-pressed',walking);$('orbit').setAttribute('aria-pressed',!walking);
-   $('hint').innerHTML=walking?'Drag to look <b>·</b> WASD or arrows to move <b>·</b> Esc to orbit':state.view==='plan'?'Drag to pan <b>·</b> Scroll to zoom <b>·</b> Click a room to select':'Drag to orbit <b>·</b> Scroll to zoom <b>·</b> Click a room to select';
+   $('hint').innerHTML=walking&&matchMedia('(pointer:coarse)').matches?'Left thumb to walk · Swipe the view to look':walking?'Drag to look <b>·</b> WASD or arrows to move <b>·</b> Esc to orbit':state.view==='plan'?'Drag to pan <b>·</b> Scroll to zoom <b>·</b> Click a room to select':'Drag to orbit <b>·</b> Scroll to zoom <b>·</b> Click a room to select';
    orbit.enabled=!walking;orbit.enableRotate=state.view!=='plan';orbit.mouseButtons.LEFT=state.view==='plan'?T.MOUSE.PAN:T.MOUSE.ROTATE;
    orbit.touches.ONE=state.view==='plan'?T.TOUCH.PAN:T.TOUCH.ROTATE;
    const id=state.finishes[state.room];$('materialName').textContent=finishes[id].name;$('materialDot').style.background=finishes[id].tone;
@@ -195,11 +196,11 @@ function start(garden,probes){
  });
  $('resetItem').onclick=()=>{const m=movable.find(q=>q.id===$('item').value);if(m){m.o.position.copy(m.base);m.o.rotation.y=m.angle;updateFloorShading();redraw(true);save()}};
  const ray=new T.Raycaster(),pointer=new T.Vector2(),down=new Map();
- canvas.addEventListener('pointerdown',e=>{down.set(e.pointerId,[e.clientX,e.clientY]);if(state.mode==='walk'){drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)}});
- canvas.addEventListener('pointermove',e=>{if(drag&&state.mode==='walk'){yaw+=(e.clientX-drag.x)*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag.y)*.004,-1.25,1.25);drag={x:e.clientX,y:e.clientY};look()}});
- canvas.addEventListener('pointercancel',e=>{drag=null;down.delete(e.pointerId)});
+ canvas.addEventListener('pointerdown',e=>{down.set(e.pointerId,[e.clientX,e.clientY]);if(state.mode==='walk'&&!drag){drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)}});
+ canvas.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId&&state.mode==='walk'){yaw+=(e.clientX-drag.x)*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag.y)*.004,-1.25,1.25);drag={id:e.pointerId,x:e.clientX,y:e.clientY};look()}});
+ canvas.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)drag=null;down.delete(e.pointerId)});
  canvas.addEventListener('pointerup',e=>{
-   const first=down.get(e.pointerId);down.delete(e.pointerId);drag=null;
+   const first=down.get(e.pointerId);down.delete(e.pointerId);if(drag?.id===e.pointerId)drag=null;
    if(state.mode==='walk'){save();return}
    if(!first||state.roof||e.button!==0||Math.hypot(e.clientX-first[0],e.clientY-first[1])>5)return;
    const rect=canvas.getBoundingClientRect();pointer.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);ray.setFromCamera(pointer,eye());
@@ -211,12 +212,35 @@ function start(garden,probes){
    if(state.mode!=='walk'||document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
    if(e.code==='Escape'){preset('interior');return}if(keySet.includes(e.code)){e.preventDefault();keys.add(e.code)}
  });
- window.addEventListener('keyup',e=>{if(keys.delete(e.code))save()});window.addEventListener('blur',()=>{keys.clear();drag=null});
+ window.addEventListener('keyup',e=>{if(keys.delete(e.code))save()});window.addEventListener('blur',()=>{keys.clear();drag=null;releaseStick()});
  for(const b of all('[data-move]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.move)};b.onpointerup=b.onpointercancel=()=>{keys.delete(b.dataset.move);save()}}
+ function releaseStick(){
+   stick.pointer=null;stick.x=stick.y=0;
+   $('walkStick').firstElementChild.style.transform='';
+ }
+ function steerStick(e){
+   if(e.pointerId!==stick.pointer)return;
+   const box=$('walkStick').getBoundingClientRect(),radius=(box.width-40)/2;
+   const dx=(e.clientX-box.left-box.width/2)/radius,dy=(e.clientY-box.top-box.height/2)/radius;
+   const length=Math.hypot(dx,dy),limit=Math.max(1,length);
+   const speed=Math.max(0,(Math.min(1,length)-.13)/.87);
+   stick.x=length?dx/length*speed:0;stick.y=length?-dy/length*speed:0;
+   $('walkStick').firstElementChild.style.transform='translate('+dx/limit*radius+'px,'+dy/limit*radius+'px)';
+ }
+ const pad=$('walkStick');
+ pad.onpointerdown=e=>{
+   if(stick.pointer!==null)return;
+   e.preventDefault();stick.pointer=e.pointerId;pad.setPointerCapture(e.pointerId);steerStick(e);
+ };
+ pad.onpointermove=steerStick;
+ pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{
+   if(stick.pointer===e.pointerId){releaseStick();save()}
+ };
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();drag=null;releaseStick()}});
  function move(dt){
-   const forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+   const forward=stick.y+Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),side=stick.x+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
    if(!forward&&!side)return;
-   const v=walkCam.position,speed=dt*1.9/Math.hypot(forward,side),x=v.x+(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed,z=v.z+(-Math.cos(yaw)*forward+Math.sin(yaw)*side)*speed;
+   const v=walkCam.position,speed=dt*1.9/Math.max(1,Math.hypot(forward,side)),x=v.x+(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed,z=v.z+(-Math.cos(yaw)*forward+Math.sin(yaw)*side)*speed;
    if(canMove(x,v.z))v.x=x;if(canMove(v.x,z))v.z=z;redraw();
  }
  function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2500)}
@@ -265,7 +289,7 @@ function start(garden,probes){
  let prev=performance.now();
  renderer.setAnimationLoop(now=>{
    const dt=Math.min(.05,(now-prev)/1000);prev=now;
-   if(state.mode==='walk'&&keys.size)move(dt);
+   if(state.mode==='walk'&&(keys.size||stick.x||stick.y)&&!document.querySelector('dialog[open]'))move(dt);
    dressingReflection.visible=state.mode==='walk'&&state.furn;
    if(dirty&&state.mode==='walk'){
      const x=walkCam.position.x,z=walkCam.position.z;
